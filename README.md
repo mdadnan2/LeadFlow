@@ -1,188 +1,241 @@
-# 🏢 Business Lead Management Platform
+# 🏢 LeadFlow — Business Lead Generation & Enrichment Platform
 
-A fullstack Lead Generation & Enrichment platform that scrapes business data from Google Maps via Apify, cleans and deduplicates it, stores it in MongoDB, and automatically extracts emails from business websites using Puppeteer — all managed through a clean React dashboard.
+LeadFlow is a full-stack business lead generation and enrichment platform built with **Node.js, Express.js, TypeScript, MongoDB, React, Apify, and Puppeteer**.
+
+It automates business data collection from Google Maps, validates and deduplicates lead records, extracts publicly available email addresses from business websites, and provides a dashboard to manage, search, filter, import, and export business leads.
+
+**Scrape • Enrich • Manage • Export**
 
 ---
 
 ## 📌 Project Overview
 
-This platform solves the problem of manually collecting and enriching business leads. You provide a **business type** and **location**, and the system:
+Manually collecting business contact information can be time-consuming and difficult to organize.
 
-1. Scrapes real business listings from Google Maps (via Apify)
-2. Cleans, normalizes, and validates the data
-3. Deduplicates against existing records before saving
-4. Lets you trigger email extraction — Puppeteer visits each business website and scrapes contact emails
-5. Presents everything in a searchable, filterable dashboard with CSV export
+LeadFlow simplifies this workflow. Users provide a business category and location, and the platform:
 
-It supports manual lead entry, CSV file uploads, and JSON bulk imports alongside the automated scraping pipeline.
+1. Collects business listings from Google Maps using Apify.
+2. Cleans, normalizes, and validates the collected information.
+3. Removes duplicate records using website and phone-based matching.
+4. Stores validated leads in MongoDB.
+5. Extracts publicly available email addresses from business websites using Puppeteer.
+6. Displays leads in a searchable and filterable dashboard.
+7. Supports manual entry, CSV uploads, JSON bulk imports, and CSV exports.
+
+## 🏗️ System Architecture
+
+The following diagram illustrates the main components and data flow of LeadFlow.
+
+![LeadFlow System Architecture](./docs/leadflow-architecture.png)
+
+*Note: The dashboard illustration is conceptual, not a screenshot of the running application. Authentication and admin-management functionality are not implemented in the current version.*
+
+### High-Level Workflow
+
+```text
+                 USER
+                   |
+                   v
+          React + Vite Dashboard
+                   |
+                   v
+             Express.js API
+                   |
+        +----------+----------+
+        |          |          |
+        v          v          v
+      Apify      Manual     Bulk Upload
+    Google Maps   Entry     CSV / JSON
+        |
+        v
+  Data Cleaning & Validation
+        |
+        v
+    Deduplication
+   (Memory + MongoDB)
+        |
+        v
+     MongoDB
+        |
+        v
+   Email Extraction
+     (Puppeteer)
+        |
+        v
+  Enriched Lead Records
+        |
+        v
+ Search / Filter / Export
+```
 
 ---
 
-## ✨ Features
+## ✨ Key Features
 
-### Backend
-- Apify Google Maps scraper integration (`compass~crawler-google-places` actor)
-- Dynamic query construction: `businessType + " in " + location`
-- Location validation — filters results where address or title doesn't match the requested location
-- Name cleaning — strips pipe-separated suffixes and location noise from business names
-- Phone normalization — extracts last 10 digits, strips country codes (+91 / 91 prefix)
-- Website normalization — lowercases, strips trailing slashes, ensures `https://` prefix
-- Two-stage deduplication: in-memory set (website-first, phone fallback) → DB existence check
-- Bulk insert with `insertMany` and graceful `writeErrors` handling
-- Puppeteer email extraction — visits homepage, then `/contact`, `/contact-us`, `/about` as fallbacks
-- Processes up to 10 leads per extraction run with a 1.5s delay between requests
-- `emailChecked` flag prevents re-processing already-visited websites
-- CSV upload via Multer (memory storage, 5MB limit, `.csv` only)
-- JSON array bulk upload via request body
-- Zod schema validation on all create/bulk endpoints
-- Centralized error handler with Zod field-level error formatting
-- MongoDB text index on `name`, `category`, `location` for search
-- Unique sparse index on `website` to enforce deduplication at DB level
+### 1. Automated Google Maps Lead Generation
 
-### Frontend
-- Tab-based SPA: **All Leads**, **Add Lead**, **Bulk Upload**
-- Dashboard summary cards: Total Leads, With Email, Without Email, With Website
-- Top 5 breakdown bars for Categories and Locations (visual progress bars)
-- Lead table with: Name, Phone, Email, Status badge, Category badge, Location, Source badge, Quality stars, Actions
-- Quality indicator: ★★★ (phone + email + website), ★★ (phone + website), ★ (phone only)
-- Status badges: `Enriched` (green) / `Scraped` (yellow) based on email presence
-- Source badges: color-coded for `apify`, `manual`, `csv`, `api`, `other`
-- Enriched rows highlighted in green in the table
-- Search by name, category, or location (300ms debounced)
-- Category filter input
-- Page size selector (10 / 20 / 50 / 100 per page)
-- "Show only enriched leads" checkbox filter
-- Scrape Leads modal with businessType, location, limit fields
-- Extract Emails button with confirmation dialog before running
-- Export CSV (all current filtered leads)
-- Export Enriched Leads CSV (only leads that have an email)
-- Delete lead with confirmation dialog
-- Copy phone to clipboard, open website in new tab, mailto link actions per row
-- Toast notification system (success/error, auto-dismiss at 4s, animated)
-- Loading states on all async actions
+- Integration with the Apify Google Maps scraper.
+- Uses the `compass~crawler-google-places` actor.
+- Dynamic search query construction using business type and location.
+- Configurable scraping limit.
+- Location-based result validation.
+- Automatic processing and storage of valid results.
+
+### 2. Data Cleaning and Validation
+
+- Cleans business names by removing unnecessary suffixes.
+- Normalizes phone numbers to 10 digits.
+- Normalizes website URLs.
+- Validates incoming lead records using Zod.
+- Handles missing and invalid fields.
+- Removes duplicate records before database insertion.
+
+### 3. Email Extraction
+
+- Uses Puppeteer to visit business websites.
+- Searches the homepage for publicly available email addresses.
+- Checks fallback pages such as:
+  - `/contact`
+  - `/contact-us`
+  - `/about`
+- Extracts email addresses using regular expressions.
+- Tracks previously checked websites using the `emailChecked` field.
+- Processes up to 10 eligible leads per extraction request.
+
+### 4. Lead Management Dashboard
+
+- View collected business leads.
+- Search by business name, category, and location.
+- Filter leads by category.
+- View paginated lead records.
+- Identify enriched and non-enriched leads.
+- View lead quality indicators.
+- Copy phone numbers.
+- Open business websites.
+- Open email links.
+- Delete leads with confirmation.
+
+### 5. Manual Lead Entry
+
+- Add individual business records.
+- Enter business name, phone, category, email, website, and location.
+- Validate required fields.
+- Select the lead source.
+
+### 6. Bulk Import
+
+Supports two bulk import methods:
+
+- CSV file upload.
+- JSON array upload.
+
+The platform validates records and reports inserted, skipped, and invalid entries.
+
+### 7. CSV Export
+
+- Export leads matching current search and category filters.
+- Export only enriched leads.
+- Generate CSV files directly in the browser.
 
 ---
 
-## 🛠 Tech Stack
+## 🛠️ Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Backend Runtime | Node.js + TypeScript |
-| Backend Framework | Express.js |
-| Database | MongoDB + Mongoose |
-| Validation | Zod |
-| Scraping | Apify (`compass~crawler-google-places`) |
+| Backend Runtime | Node.js |
+| Backend Framework | Express.js 4 |
+| Backend Language | TypeScript 5 |
+| Database | MongoDB |
+| ODM | Mongoose 8 |
+| Validation | Zod 3 |
+| Google Maps Scraping | Apify |
 | Email Extraction | Puppeteer |
-| File Upload | Multer (memory storage) |
+| File Upload | Multer |
 | CSV Parsing | csv-parse |
 | HTTP Client | Axios |
-| Frontend Framework | React 19 + TypeScript |
-| Build Tool | Vite |
-| Styling | Tailwind CSS v4 |
+| Frontend Framework | React 19 |
+| Frontend Language | TypeScript 6 |
+| Build Tool | Vite 8 |
+| Styling | Tailwind CSS 4 |
 | API Communication | Axios |
 
 ---
 
-## 🏗 Architecture & Workflow
+## 📁 Project Structure
 
-```
-User (Browser)
-    │
-    ├─ Scrape Leads ──► POST /api/leads/scrape
-    │                        │
-    │                   Apify API (Google Maps)
-    │                        │
-    │                   Raw results array
-    │                        │
-    │                   Location filter (address/title must match)
-    │                        │
-    │                   Clean & Normalize
-    │                   (name clean, phone → 10 digits, website → https://)
-    │                        │
-    │                   In-memory dedup (website-first key, phone fallback)
-    │                        │
-    │                   DB dedup (batch phone + website lookup)
-    │                        │
-    │                   insertMany → MongoDB
-    │                        │
-    │                   Return { fetched, valid, inserted, skipped }
-    │
-    ├─ Extract Emails ──► POST /api/leads/extract-emails
-    │                        │
-    │                   Find leads: no email, emailChecked=false, has website
-    │                   (batch of 10)
-    │                        │
-    │                   Puppeteer → visit homepage
-    │                   → regex match email
-    │                   → fallback: /contact, /contact-us, /about
-    │                        │
-    │                   Save email + set emailChecked=true
-    │                   (1.5s delay between each lead)
-    │                        │
-    │                   Return { processed, updated }
-    │
-    ├─ Dashboard ──► GET /api/leads?page&limit&search&category
-    │
-    ├─ Export CSV ──► Client-side Blob generation from fetched leads
-    │
-    └─ Bulk Upload ──► POST /api/leads/bulk (CSV file or JSON array)
-```
-
----
-
-## 📁 Folder Structure
-
-```
-Business-Lead-Management/
+```text
+LeadFlow/
+│
 ├── backend/
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── db.ts                  # MongoDB connection
+│   │   │   └── db.ts
+│   │   │
 │   │   ├── controllers/
-│   │   │   ├── leadController.ts      # CRUD + scrape handlers
-│   │   │   └── email.controller.ts    # Email extraction handler
+│   │   │   ├── leadController.ts
+│   │   │   └── email.controller.ts
+│   │   │
 │   │   ├── middleware/
-│   │   │   ├── errorHandler.ts        # Zod + generic error handler
-│   │   │   └── upload.ts              # Multer CSV config (5MB, .csv only)
+│   │   │   ├── errorHandler.ts
+│   │   │   └── upload.ts
+│   │   │
 │   │   ├── models/
-│   │   │   └── Lead.ts                # Mongoose schema + indexes
+│   │   │   └── Lead.ts
+│   │   │
 │   │   ├── routes/
-│   │   │   └── leadRoutes.ts          # All /api/leads routes
+│   │   │   └── leadRoutes.ts
+│   │   │
 │   │   ├── services/
-│   │   │   ├── apifyService.ts        # Apify scraping + data pipeline
-│   │   │   ├── emailExtractor.service.ts  # Puppeteer email extraction
-│   │   │   └── leadService.ts         # DB operations + deduplication
+│   │   │   ├── apifyService.ts
+│   │   │   ├── emailExtractor.service.ts
+│   │   │   └── leadService.ts
+│   │   │
 │   │   ├── utils/
-│   │   │   ├── csvParser.ts           # csv-parse wrapper
-│   │   │   ├── emailExtractor.ts      # Regex email extractor (text)
-│   │   │   ├── normalizeWebsite.ts    # URL normalization
-│   │   │   └── phoneFormatter.ts      # Phone normalization (10 digits)
+│   │   │   ├── csvParser.ts
+│   │   │   ├── emailExtractor.ts
+│   │   │   ├── normalizeWebsite.ts
+│   │   │   └── phoneFormatter.ts
+│   │   │
 │   │   ├── validators/
-│   │   │   └── leadValidator.ts       # Zod schemas for create + bulk
-│   │   └── index.ts                   # Express app entry point
-│   ├── .env
+│   │   │   └── leadValidator.ts
+│   │   │
+│   │   └── index.ts
+│   │
 │   ├── package.json
 │   └── tsconfig.json
 │
-└── frontend/
-    ├── src/
-    │   ├── components/
-    │   │   ├── LeadTable.tsx          # Table with badges, quality, actions
-    │   │   ├── Pagination.tsx         # Prev/Next pagination
-    │   │   └── Toast.tsx              # Toast notification system
-    │   ├── hooks/
-    │   │   └── useLeads.ts            # Data fetching hook with filters
-    │   ├── pages/
-    │   │   ├── LeadListPage.tsx       # Main dashboard (scrape, extract, export)
-    │   │   ├── AddLeadPage.tsx        # Single lead creation form
-    │   │   └── BulkUploadPage.tsx     # CSV / JSON bulk upload
-    │   ├── services/
-    │   │   └── leadsApi.ts            # Axios API client
-    │   ├── types/
-    │   │   └── index.ts               # TypeScript interfaces
-    │   └── App.tsx                    # Tab navigation shell
-    ├── vite.config.ts                 # Vite + proxy to :5000
-    └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── LeadTable.tsx
+│   │   │   ├── Pagination.tsx
+│   │   │   └── Toast.tsx
+│   │   │
+│   │   ├── hooks/
+│   │   │   └── useLeads.ts
+│   │   │
+│   │   ├── pages/
+│   │   │   ├── LeadListPage.tsx
+│   │   │   ├── AddLeadPage.tsx
+│   │   │   └── BulkUploadPage.tsx
+│   │   │
+│   │   ├── services/
+│   │   │   └── leadsApi.ts
+│   │   │
+│   │   ├── types/
+│   │   │   └── index.ts
+│   │   │
+│   │   └── App.tsx
+│   │
+│   ├── vite.config.ts
+│   └── package.json
+│
+├── docs/
+│   └── leadflow-architecture.png
+│
+├── .gitignore
+└── README.md
 ```
 
 ---
@@ -190,123 +243,135 @@ Business-Lead-Management/
 ## ⚙️ Installation & Setup
 
 ### Prerequisites
-- Node.js v18+
-- MongoDB running locally (or a MongoDB Atlas URI)
-- An Apify account with API token
 
-### 1. Clone the repository
+- Node.js 18 or later.
+- npm.
+- MongoDB running locally or a MongoDB Atlas connection.
+- An Apify account with an API token.
+
+### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
-cd Business-Lead-Management
+git clone https://github.com/mdadnan2/LeadFlow.git
+
+cd LeadFlow
 ```
 
-### 2. Set up the backend
+### 2. Backend Setup
 
 ```bash
 cd backend
+
 npm install
 ```
 
-Create a `.env` file in the `backend/` directory:
+Create a `.env` file inside the `backend/` directory:
 
 ```env
 PORT=5000
+
 MONGO_URI=mongodb://localhost:27017/leads_management
-APIFY_API_TOKEN=your_apify_token_here
+
+APIFY_API_TOKEN=your_apify_api_token
 ```
 
-Start the backend dev server:
+Start the backend development server:
 
 ```bash
 npm run dev
 ```
 
-The backend runs on `http://localhost:5000`.
+Backend URL:
 
-### 3. Set up the frontend
+```text
+http://localhost:5000
+```
+
+### 3. Frontend Setup
+
+Open another terminal from the project root:
 
 ```bash
-cd ../frontend
+cd frontend
+
 npm install
+
 npm run dev
 ```
 
-The frontend runs on `http://localhost:5173` and proxies `/api` requests to `http://localhost:5000`.
+Frontend URL:
+
+```text
+http://localhost:5173
+```
+
+The Vite development server proxies `/api` requests to the backend at `http://localhost:5000`.
 
 ---
 
 ## 🔐 Environment Variables
 
-All environment variables are in `backend/.env`.
+Configure the following variables in `backend/.env`.
 
 | Variable | Description | Example |
 |---|---|---|
-| `PORT` | Port the Express server listens on | `5000` |
+| `PORT` | Backend server port | `5000` |
 | `MONGO_URI` | MongoDB connection string | `mongodb://localhost:27017/leads_management` |
-| `APIFY_API_TOKEN` | Your Apify API token for running the Google Maps actor | `apify_api_xxxx...` |
+| `APIFY_API_TOKEN` | Apify API token | `your_apify_api_token` |
 
-> ⚠️ Never commit your `.env` file. Add it to `.gitignore`.
+**Security note:** Never commit your `.env` file or expose your Apify API token in frontend code or public repositories.
 
 ---
 
 ## 📡 API Documentation
 
-All endpoints are prefixed with `/api/leads`. All responses follow the shape:
+The backend exposes REST API endpoints under:
 
-```json
-{
-  "success": true | false,
-  "message": "...",
-  "data": { ... }
-}
+```text
+/api/leads
 ```
 
-### Endpoints
+### API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/leads` | Get paginated leads with optional search/filter |
-| `GET` | `/api/leads/:id` | Get a single lead by MongoDB ID |
-| `POST` | `/api/leads` | Create a single lead (Zod validated) |
-| `POST` | `/api/leads/bulk` | Bulk create via CSV file upload or JSON array |
-| `POST` | `/api/leads/scrape` | Trigger Apify scrape and save results |
-| `POST` | `/api/leads/extract-emails` | Run Puppeteer email extraction (batch of 10) |
-| `DELETE` | `/api/leads/:id` | Delete a lead by ID |
+| GET | `/api/leads` | Retrieve paginated leads |
+| GET | `/api/leads/:id` | Retrieve a lead by ID |
+| POST | `/api/leads` | Create an individual lead |
+| POST | `/api/leads/bulk` | Bulk import CSV or JSON |
+| POST | `/api/leads/scrape` | Scrape Google Maps business listings |
+| POST | `/api/leads/extract-emails` | Extract emails from business websites |
+| DELETE | `/api/leads/:id` | Delete a lead |
 
----
+### 1. Retrieve Leads
 
-### GET `/api/leads`
+```http
+GET /api/leads
+```
 
 Query parameters:
 
-| Param | Type | Default | Description |
+| Parameter | Type | Default | Description |
 |---|---|---|---|
-| `page` | number | `1` | Page number |
-| `limit` | number | `20` | Results per page |
-| `search` | string | — | Regex search on name, category, location |
-| `category` | string | — | Exact category filter |
+| `page` | Number | 1 | Page number |
+| `limit` | Number | 20 | Records per page |
+| `search` | String | — | Search by name, category, or location |
+| `category` | String | — | Filter by category |
 
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Leads fetched",
-  "data": {
-    "leads": [ { "_id": "...", "name": "...", "phone": "...", ... } ],
-    "total": 142,
-    "page": 1,
-    "limit": 20,
-    "pages": 8
-  }
-}
+Example:
+
+```bash
+curl "http://localhost:5000/api/leads?page=1&limit=20&search=realty"
 ```
 
----
+### 2. Create an Individual Lead
 
-### POST `/api/leads`
+```http
+POST /api/leads
+```
 
-**Request body:**
+Example request:
+
 ```json
 {
   "name": "Sunrise Realty",
@@ -319,42 +384,62 @@ Query parameters:
 }
 ```
 
-Required fields: `name`, `phone`, `category`. Returns `201` on success.
+Required fields:
 
----
+- `name`
+- `phone`
+- `category`
 
-### POST `/api/leads/bulk`
+### 3. Bulk Import Leads
 
-**Option A — CSV file upload** (`multipart/form-data`, field name: `file`):
+```http
+POST /api/leads/bulk
+```
 
-CSV must include columns: `name`, `phone`, `category` (required) + optional: `email`, `website`, `location`, `source`.
+Supports:
 
-**Option B — JSON array** (`application/json`):
+- `multipart/form-data` with a CSV file in the `file` field.
+- JSON array in the request body.
+
+CSV required columns:
+
+```text
+name,phone,category
+```
+
+Optional columns:
+
+```text
+email,website,location,source
+```
+
+Example JSON:
+
 ```json
 [
-  { "name": "Acme Corp", "phone": "9876543210", "category": "Restaurant", "location": "Mumbai" },
-  { "name": "Blue Horizon", "phone": "9123456789", "category": "Hotel", "location": "Mumbai" }
+  {
+    "name": "Sunrise Realty",
+    "phone": "9876543210",
+    "category": "Real Estate",
+    "location": "Pune"
+  },
+  {
+    "name": "Blue Horizon Hotels",
+    "phone": "9123456789",
+    "category": "Hotel",
+    "location": "Mumbai"
+  }
 ]
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Bulk upload complete",
-  "data": {
-    "inserted": 18,
-    "skipped": 2,
-    "errors": ["Skipped invalid record: {\"name\":\"\",\"phone\":\"...\"}"]
-  }
-}
+### 4. Scrape Business Leads
+
+```http
+POST /api/leads/scrape
 ```
 
----
+Example request:
 
-### POST `/api/leads/scrape`
-
-**Request body:**
 ```json
 {
   "businessType": "real estate agents",
@@ -364,173 +449,122 @@ CSV must include columns: `name`, `phone`, `category` (required) + optional: `em
 ```
 
 - `businessType` and `location` are required.
-- `limit` defaults to `50`, capped at `100`.
-- Returns `422` if fewer than 3 valid results are found for the location.
+- The default limit is 50.
+- The maximum limit is 100.
+- The location filter checks the returned address or title.
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "query": "real estate agents in Pune",
-    "fetched": 20,
-    "valid": 17,
-    "inserted": 14,
-    "skipped": 6
-  }
-}
+### 5. Extract Business Emails
+
+```http
+POST /api/leads/extract-emails
 ```
 
----
+No request body is required.
 
-### POST `/api/leads/extract-emails`
+The endpoint processes up to 10 eligible leads per request.
 
-No request body required. Processes up to 10 leads that have a website but no email and haven't been checked yet.
+### 6. Delete a Lead
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "processed": 10,
-    "updated": 6
-  }
-}
+```http
+DELETE /api/leads/:id
 ```
 
+Deletes a lead using its MongoDB document ID.
+
 ---
 
-### DELETE `/api/leads/:id`
+## 🔄 Google Maps Scraping Pipeline
 
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Lead deleted"
-}
+LeadFlow uses the Apify Google Maps scraper actor:
+
+```text
+compass~crawler-google-places
 ```
 
-Returns `404` if the lead does not exist.
+The pipeline consists of the following stages:
+
+1. **Search Query Construction:** Combines business type and location.
+2. **Data Collection:** Retrieves Google Maps business listings through Apify.
+3. **Location Validation:** Filters results based on the requested location.
+4. **Data Cleaning:** Normalizes business names, phone numbers, and websites.
+5. **In-Memory Deduplication:** Uses website-first matching with phone fallback.
+6. **Database Deduplication:** Checks existing MongoDB records.
+7. **Bulk Insertion:** Saves valid, unique leads using MongoDB bulk insertion.
+
+The scraping endpoint returns processing information such as fetched, valid, inserted, and skipped records.
 
 ---
 
-## 🔍 Scraping Pipeline
+## 📧 Email Enrichment Pipeline
 
-The scraping pipeline runs when `POST /api/leads/scrape` is called.
+LeadFlow uses Puppeteer to extract publicly available contact email addresses.
 
-**Step 1 — Apify call**
+### Processing Workflow
 
-The Apify actor `compass~crawler-google-places` is called synchronously with:
-- `searchStringsArray`: `["real estate agents in Pune"]`
-- `maxCrawledPlacesPerSearch`: the requested limit (max 100)
-- `language`: `"en"`
+1. Find leads that have a website but no email.
+2. Skip leads already marked as checked.
+3. Launch headless Chromium.
+4. Visit the business homepage.
+5. Search page content for email addresses.
+6. If necessary, try contact and about pages.
+7. Save the first matching email.
+8. Update the `emailChecked` field.
+9. Continue to the next eligible lead.
 
-The call has a 120-second timeout.
+### Email Extraction Limitations
 
-**Step 2 — Location filter**
-
-Each result is checked: the `address` or `title` field must contain the requested location string (case-insensitive). Results that don't match are discarded. If fewer than 3 results pass, the request returns a `422` with `valid: 0`.
-
-**Step 3 — Clean & normalize**
-
-For each passing result:
-- **Name**: strips everything after `|` and removes ` – LocationName` suffixes
-- **Phone**: strips all non-digits, takes the last 10 digits; discards if fewer than 10 digits
-- **Website**: lowercased, trailing slashes removed, `https://` prepended if missing
-- **Email**: used as-is if present in Apify data (lowercased, trimmed)
-- **Source**: set to `"apify"`
-
-**Step 4 — In-memory deduplication**
-
-A `Set` tracks seen keys. Key = `website` if present, otherwise `"phone:<number>"`. Duplicates within the same batch are dropped before hitting the database.
-
-**Step 5 — Database deduplication**
-
-A single `Lead.find()` query fetches all existing documents matching any of the batch's phones or websites. The batch is filtered against these sets.
-
-**Step 6 — Bulk insert**
-
-`Lead.insertMany(toInsert, { ordered: false })` is used so that any remaining unique-constraint conflicts don't abort the entire batch.
+- Websites that hide email addresses in images may not be detected.
+- Obfuscated email addresses may not be detected.
+- Some websites block automated browser requests.
+- Each extraction request processes up to 10 leads.
+- Extraction is manually triggered; there is no background scheduler in the current implementation.
 
 ---
 
-## 📧 Email Extraction
+## 📊 Frontend Dashboard
 
-Email extraction runs when `POST /api/leads/extract-emails` is called.
+The React application provides three main sections.
 
-**Eligibility criteria** (queried from MongoDB):
-- `email` is `null` or `""`
-- `emailChecked` is not `true`
-- `website` field exists and is not null
+### All Leads
 
-**Batch size**: 10 leads per call.
+- Summary cards for total leads, leads with email, leads without email, and leads with websites.
+- Category and location breakdowns.
+- Search with debounced input.
+- Category filtering.
+- Pagination and page-size selection.
+- Enriched-lead filtering.
+- Google Maps scraping trigger.
+- Email extraction trigger.
+- CSV export.
 
-**Puppeteer flow per lead:**
-1. Launch headless Chromium
-2. Navigate to the lead's website (`domcontentloaded`, 10s timeout)
-3. Scan page HTML with regex `/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi`
-4. If no email found, try `/contact`, `/contact-us`, `/about` in sequence
-5. First match is saved as the lead's email (lowercased)
-6. `emailChecked` is set to `true` regardless of whether an email was found
-7. 1.5 second delay before processing the next lead
+### Add Lead
 
-**Limitations:**
-- Sites that render email addresses as images or use obfuscation will not be detected
-- Sites that block headless browsers (Cloudflare, bot detection) will time out and be skipped
-- Each call only processes 10 leads; call the endpoint multiple times to process all leads
+Allows users to create individual business records with:
 
----
+- Business name.
+- Phone number.
+- Email address.
+- Website.
+- Category.
+- Location.
+- Lead source.
 
-## 🖥 Frontend Dashboard
+### Bulk Upload
 
-The frontend is a single-page app with three tabs accessible from the sticky header.
+Supports:
 
-### All Leads tab
-
-- **Summary cards** at the top show: Total Leads, With Email, Without Email, With Website (counts are based on the current page's data)
-- **Breakdown bars** show the top 5 categories and top 5 locations with proportional bar widths
-- **Search input**: debounced 300ms, searches name, category, and location fields
-- **Category filter**: separate input for exact category filtering
-- **Clear button**: appears when any filter is active, resets both inputs
-- **Page size selector**: 10, 20, 50, or 100 results per page
-- **"Show only enriched leads" checkbox**: client-side filter to show only rows that have an email
-- **Scrape Leads button**: opens a modal to enter businessType, location, and limit; shows a spinner while the Apify call runs
-- **Extract Emails button**: shows a confirmation dialog before running; displays processed/updated counts in a toast on completion
-- **Export CSV**: fetches all matching leads (limit 10,000) and downloads as `leads.csv`
-- **Export Enriched Leads**: fetches all matching leads, filters to those with an email, downloads as `leads_enriched.csv`
-
-### Lead table columns
-
-| Column | Description |
-|---|---|
-| Name | Business name |
-| Phone | Normalized 10-digit phone |
-| Email | Email address or "Not Extracted" |
-| Status | `Enriched` (green) if email present, `Scraped` (yellow) if not |
-| Category | Blue pill badge |
-| Location | Location string or `—` |
-| Source | Color-coded badge: `apify` (blue), `manual` (gray), `csv` (orange), `api` (teal) |
-| Quality | ★★★ = phone+email+website, ★★ = phone+website, ★ = phone only |
-| Actions | Copy phone 📋, open website 🌐, mailto link ✉️ |
-| (delete) | Delete button with confirmation dialog |
-
-### Add Lead tab
-
-A form for manually creating a single lead. Required fields: Name, Phone, Category. Optional: Email, Website, Location, Source (dropdown: manual/apify/csv/api/other). Displays Zod field-level validation errors inline.
-
-### Bulk Upload tab
-
-Two upload methods:
-- **CSV file**: file picker (`.csv` only), shows selected filename
-- **JSON textarea**: paste a JSON array directly
-
-Only one method can be active at a time (selecting a file clears the textarea and vice versa). After upload, shows inserted count, skipped (duplicates) count, and a collapsible list of row-level errors.
+- CSV file selection.
+- JSON array input.
+- Record validation.
+- Duplicate handling.
+- Import result summaries.
+- Row-level error reporting.
 
 ---
 
-## 📤 CSV / JSON Upload
+## 📤 CSV Import & Export
 
-### CSV format
+### CSV Import Example
 
 ```csv
 name,phone,category,location,email,website,source
@@ -538,188 +572,89 @@ Sunrise Realty,9876543210,Real Estate,Pune,info@sunrise.com,https://sunrise.com,
 Blue Horizon Hotels,9123456789,Hotel,Mumbai,,,csv
 ```
 
-Required columns: `name`, `phone`, `category`
-Optional columns: `email`, `website`, `location`, `source`
-Max file size: **5MB**
+- Required columns: `name`, `phone`, `category`.
+- Optional columns: `email`, `website`, `location`, `source`.
+- Maximum upload size: 5 MB.
 
-### JSON format
+### CSV Export
 
-```json
-[
-  {
-    "name": "Sunrise Realty",
-    "phone": "9876543210",
-    "category": "Real Estate",
-    "location": "Pune",
-    "email": "info@sunrise.com",
-    "website": "https://sunrise.com"
-  }
-]
-```
+LeadFlow supports two export options:
 
-Both formats go through the same normalization and deduplication pipeline as the scraper.
-
----
-
-## 📥 Export Feature
-
-Two export options are available from the All Leads tab:
-
-**Export CSV** — exports all leads matching the current search/category filters (fetches up to 10,000 records). File: `leads.csv`
-
-**Export Enriched Leads** — same fetch, but filters client-side to only include leads that have an email address. File: `leads_enriched.csv`
-
-Both exports include columns: `name`, `phone`, `email`, `website`, `category`, `location`, `source`.
-
-CSV generation is done entirely client-side using the Blob API — no server-side export endpoint is needed.
-
----
-
-## 💡 Example Requests
-
-### Scrape real estate agents in Pune
-
-```bash
-curl -X POST http://localhost:5000/api/leads/scrape \
-  -H "Content-Type: application/json" \
-  -d '{"businessType": "real estate agents", "location": "Pune", "limit": 20}'
-```
-
-### Add a single lead manually
-
-```bash
-curl -X POST http://localhost:5000/api/leads \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Sunrise Realty",
-    "phone": "9876543210",
-    "category": "Real Estate",
-    "location": "Pune",
-    "website": "https://sunriserealty.com",
-    "source": "manual"
-  }'
-```
-
-### Bulk upload via JSON
-
-```bash
-curl -X POST http://localhost:5000/api/leads/bulk \
-  -H "Content-Type: application/json" \
-  -d '[
-    {"name": "Acme Corp", "phone": "9876543210", "category": "Restaurant", "location": "Mumbai"},
-    {"name": "Blue Horizon", "phone": "9123456789", "category": "Hotel", "location": "Mumbai"}
-  ]'
-```
-
-### Bulk upload via CSV file
-
-```bash
-curl -X POST http://localhost:5000/api/leads/bulk \
-  -F "file=@leads.csv"
-```
-
-### Trigger email extraction
-
-```bash
-curl -X POST http://localhost:5000/api/leads/extract-emails
-```
-
-### Get leads with search and pagination
-
-```bash
-curl "http://localhost:5000/api/leads?search=realty&category=Real+Estate&page=1&limit=10"
-```
-
----
-
-## 📸 Screenshots
-
-> _Add screenshots here after running the application._
-
-| Screen | Description |
+| Export | Description |
 |---|---|
-| `screenshots/dashboard.png` | All Leads tab with summary cards and breakdown bars |
-| `screenshots/lead-table.png` | Lead table with status badges, quality stars, and source badges |
-| `screenshots/scrape-modal.png` | Scrape Leads modal |
-| `screenshots/bulk-upload.png` | Bulk Upload tab showing CSV and JSON options |
-| `screenshots/add-lead.png` | Add Lead form |
+| Export CSV | Exports leads matching the active filters |
+| Export Enriched Leads | Exports leads containing email addresses |
+
+Export files:
+
+```text
+leads.csv
+leads_enriched.csv
+```
+
+CSV generation is performed on the frontend using the browser Blob API.
+
+---
+
+## 📜 Available Scripts
+
+### Backend
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start development server |
+| `npm run build` | Compile TypeScript |
+| `npm start` | Start compiled backend |
+
+### Frontend
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start Vite development server |
+| `npm run build` | Type-check and build frontend |
+| `npm run lint` | Run ESLint |
+| `npm run preview` | Preview production build |
 
 ---
 
 ## ⚠️ Current Limitations
 
-- **Email extraction depends on public website content** — emails embedded in images, JavaScript-rendered content, or obfuscated with CSS tricks will not be detected
-- **Bot detection blocks some sites** — Cloudflare-protected or bot-blocking sites will cause Puppeteer to time out and the lead will be marked `emailChecked: true` with no email
-- **Apify free tier has credit limits** — the `compass~crawler-google-places` actor consumes Apify compute units; large limits (close to 100) on free accounts may exhaust credits quickly
-- **Email extraction is manual and batched** — each call to `/extract-emails` processes only 10 leads; there is no background job or scheduler
-- **No authentication** — all API endpoints are publicly accessible; not suitable for production deployment without adding auth
-- **Phone deduplication is 10-digit based** — international numbers outside India's format may not deduplicate correctly
+- **No authentication:** API endpoints are currently publicly accessible. Authentication and authorization should be implemented before exposing the application to untrusted users.
+- **Email extraction limitations:** Websites using obfuscation, images, or bot protection may prevent successful extraction.
+- **Manual enrichment:** Email extraction must be triggered manually.
+- **Batch processing:** Each email extraction request processes up to 10 leads.
+- **Apify usage:** Scraping consumes Apify account credits and is subject to the provider's limits.
+- **Phone normalization:** The current 10-digit normalization is primarily designed for Indian phone numbers.
+- **Location filtering:** Results are filtered using a location-string match, which may exclude valid listings with different address formats.
 
 ---
 
 ## 🚀 Future Improvements
 
-- **Cron-based automation** — schedule scraping jobs and email extraction runs using `node-cron` without manual triggers
-- **Authentication** — add JWT-based auth or session auth to protect the API and dashboard
-- **Deployment** — containerize with Docker, deploy backend to Railway/Render and frontend to Vercel, use MongoDB Atlas
-- **Analytics dashboard** — track lead growth over time, enrichment rate trends, and scrape job history
-- **Export to Google Sheets** — push enriched leads directly to a Google Sheet via the Sheets API
-- **Webhook support** — notify external systems (CRM, Slack) when new leads are scraped or emails are found
+- JWT authentication and role-based access control.
+- Automated scraping schedules and background jobs.
+- Scraping and enrichment job history.
+- Improved lead analytics and reporting.
+- Google Sheets integration.
+- CRM integrations and webhook support.
+- More flexible international phone normalization.
+- Improved email extraction and retry handling.
+- Deployment with production-ready monitoring and security controls.
 
 ---
 
-## 🔧 Troubleshooting
+## 👨‍💻 Author
 
-**MongoDB connection fails on startup**
-```
-Failed to connect to MongoDB: MongooseServerSelectionError
-```
-Ensure MongoDB is running locally: `mongod --dbpath /data/db` or start the MongoDB service. Verify `MONGO_URI` in `.env`.
+**Mohammad Adnan**
 
----
+Full-Stack Developer | Node.js | React | TypeScript | MongoDB
 
-**Apify scrape returns `No valid results found for this location`**
-
-The location filter is strict — the returned addresses must contain the location string. Try a more common spelling (e.g., `"Mumbai"` instead of `"Bombay"`). Also check that your `APIFY_API_TOKEN` is valid and has remaining credits.
+- **GitHub:** https://github.com/mdadnan2
+- **LinkedIn:** https://www.linkedin.com/in/mohammadadnan01/
+- **Portfolio:** https://www.mdadnan.site/
 
 ---
 
-**Puppeteer fails to launch**
-```
-Error: Failed to launch the browser process
-```
-On Linux, install Chromium dependencies:
-```bash
-npx puppeteer browsers install chrome
-```
-On Windows, Puppeteer downloads Chromium automatically on `npm install`.
+⭐ If you find this project useful, consider giving the repository a star.
 
----
-
-**CSV upload returns `Only CSV files are allowed`**
-
-Ensure the file has a `.csv` extension and the MIME type is `text/csv`. Some spreadsheet exports use different MIME types — re-save as CSV from Excel or Google Sheets.
-
----
-
-**Frontend shows `Failed to fetch leads`**
-
-Confirm the backend is running on port `5000`. The Vite dev server proxies `/api` to `http://localhost:5000` — if the backend port differs, update `vite.config.ts`.
-
----
-
-**Bulk upload inserts 0 records**
-
-All records may already exist in the database (deduplication by phone or website). Check the `skipped` count in the response. If uploading new data, verify the phone numbers are unique and not already in MongoDB.
-
----
-
-## 📄 License
-
-MIT
-
----
-
-## 👤 Author
-
-Built as a fullstack lead generation and enrichment platform using Node.js, Express, MongoDB, Apify, Puppeteer, React, and Tailwind CSS.
+**Built with Node.js, Express.js, MongoDB, React, Apify, and Puppeteer.**
